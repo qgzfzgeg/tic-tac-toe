@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tic Tac Toe</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#06b6d4;
+      --muted:#94a3b8;
+      --win:#10b981;
+      --lose:#ef4444;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:radial-gradient(circle at top, #0a152a, #050912 80%);
+      color:#e6eef6;
+    }
+    .container{
+      width:min(720px,95vw);
+      background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border-radius:20px;
+      padding:24px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.7), inset 0 0 20px rgba(6,182,212,0.08);
+      display:grid;
+      grid-template-columns: 1fr 240px;
+      gap:18px;
+      backdrop-filter: blur(12px);
+    }
+    header{
+      grid-column:1 / -1;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    h1{margin:0;font-size:22px;letter-spacing:0.8px}
+    .board-wrap{
+      background:rgba(255,255,255,0.03);
+      border-radius:16px;
+      padding:20px;
+      display:flex;
+      flex-direction:column;
+      gap:16px;
+      align-items:center;
+    }
+    .board{
+      display:grid;
+      grid-template-columns: repeat(3,1fr);
+      gap:12px;
+      width:min(360px,80%);
+    }
+    .cell{
+      background:linear-gradient(145deg, #101c33, #0a1425);
+      border-radius:14px;
+      aspect-ratio:1/1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:52px;
+      cursor:pointer;
+      user-select:none;
+      transition:transform .15s ease, box-shadow .2s ease, background .3s;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4), inset 0 2px 4px rgba(255,255,255,0.05);
+    }
+    .cell:hover{box-shadow:0 6px 16px rgba(6,182,212,0.3)}
+    .cell:active{transform:scale(.96)}
+    .cell.disabled{cursor:not-allowed;opacity:.9}
+    .panel{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.015));
+      border-radius:16px;
+      padding:16px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      align-items:stretch;
+      text-align:left;
+      box-shadow:inset 0 0 12px rgba(255,255,255,0.02);
+    }
+    .status{color:var(--muted);font-size:15px;transition:all .3s ease}
+    .controls{display:flex;gap:8px}
+    button{
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.1);
+      padding:8px 12px;
+      border-radius:12px;
+      color:inherit;
+      cursor:pointer;
+      font-weight:600;
+      transition:all .25s ease;
+    }
+    button:hover{background:rgba(255,255,255,0.06)}
+    button.primary{background:var(--accent); color:#042027; border:0}
+    .score{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .score > div{font-size:14px;color:var(--muted)}
+    .winner{font-weight:700;color:var(--win)}
+    .draw{font-weight:700;color:var(--muted)}
+    .small{font-size:12px;color:var(--muted)}
+    footer{grid-column:1 / -1; text-align:center; font-size:12px; color:var(--muted)}
+    @media (max-width:700px){
+      .container{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Tic Tac Toe</h1>
+      <div class="status" id="status">À toi de jouer : X</div>
+    </header>
+
+    <section class="board-wrap">
+      <div class="board" id="board" aria-label="Plateau du jeu"></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="restartBtn" class="primary">Nouvelle partie</button>
+        <button id="clearScore">Réinitialiser score</button>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="score">
+        <div>
+          <div class="small">Joueur X</div>
+          <div id="scoreX">0</div>
+        </div>
+        <div>
+          <div class="small">Nuls</div>
+          <div id="scoreDraw">0</div>
+        </div>
+        <div>
+          <div class="small">Joueur O</div>
+          <div id="scoreO">0</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="small">Mode</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <button id="modePvP" class="primary">2 joueurs</button>
+          <button id="modeCpu1">CPU facile</button>
+          <button id="modeCpu2">CPU moyen</button>
+          <button id="modeCpu3">CPU difficile</button>
+        </div>
+        <div class="small" style="margin-top:8px">Le CPU joue O avec 3 niveaux de difficulté</div>
+      </div>
+
+    </aside>
+
+    <footer>Fait avec ♥ — amuse-toi bien !</footer>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const restartBtn = document.getElementById('restartBtn');
+    const clearScoreBtn = document.getElementById('clearScore');
+    const scoreXEl = document.getElementById('scoreX');
+    const scoreOEl = document.getElementById('scoreO');
+    const scoreDrawEl = document.getElementById('scoreDraw');
+    const modePvPBtn = document.getElementById('modePvP');
+    const modeCpu1Btn = document.getElementById('modeCpu1');
+    const modeCpu2Btn = document.getElementById('modeCpu2');
+    const modeCpu3Btn = document.getElementById('modeCpu3');
+
+    let board = Array(9).fill('');
+    let turn = 'X';
+    let running = true;
+    let mode = 'pvp'; // pvp, cpu1, cpu2, cpu3
+    let scores = { X:0, O:0, draw:0 };
+
+    const WIN_COMBOS = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function init(){
+      boardEl.innerHTML = '';
+      for(let i=0;i<9;i++){
+        const c = document.createElement('div');
+        c.className = 'cell';
+        c.dataset.index = i;
+        c.setAttribute('role','button');
+        c.setAttribute('aria-label', 'Case ' + (i+1));
+        c.addEventListener('click', handleCellClick);
+        boardEl.appendChild(c);
+      }
+      loadScores();
+      updateScoreUI();
+      updateStatus();
+      running = true;
+    }
+
+    function handleCellClick(e){
+      const idx = Number(e.currentTarget.dataset.index);
+      if(!running) return;
+      if(board[idx] !== '') return;
+      if(mode.startsWith('cpu') && turn === 'O') return;
+
+      makeMove(idx, turn);
+
+      if(mode.startsWith('cpu') && running && turn === 'O'){
+        setTimeout(cpuMove, 400);
+      }
+    }
+
+    function makeMove(idx, player){
+      if(board[idx] !== '' || !running) return;
+      board[idx] = player;
+      const cell = boardEl.querySelector(`[data-index='${idx}']`);
+      cell.textContent = player;
+      cell.classList.add('disabled');
+      checkGame();
+      turn = player === 'X' ? 'O' : 'X';
+      updateStatus();
+    }
+
+    function cpuMove(){
+      if(!running) return;
+      let choice;
+      if(mode === 'cpu1'){
+        // facile : aléatoire
+        const free = board.map((v,i)=> v===''?i:null).filter(v=>v!==null);
+        choice = free[Math.floor(Math.random()*free.length)];
+      } else if(mode === 'cpu2'){
+        // moyen : cherche coup gagnant sinon aléatoire
+        choice = findWinningMove('O') || findWinningMove('X') || randomFree();
+      } else if(mode === 'cpu3'){
+        // difficile : minimax
+        choice = bestMove();
+      }
+      if(choice!==undefined) makeMove(choice,'O');
+    }
+
+    function findWinningMove(player){
+      for(const [a,b,c] of WIN_COMBOS){
+        const line = [board[a], board[b], board[c]];
+        if(line.filter(v=>v===player).length===2 && line.includes('')){
+          if(board[a]==='') return a;
+          if(board[b]==='') return b;
+          if(board[c]==='') return c;
+        }
+      }
+      return null;
+    }
+
+    function randomFree(){
+      const free = board.map((v,i)=> v===''?i:null).filter(v=>v!==null);
+      if(free.length===0) return null;
+      return free[Math.floor(Math.random()*free.length)];
+    }
+
+    function bestMove(){
+      let bestScore = -Infinity;
+      let move;
+      for(let i=0;i<9;i++){
+        if(board[i]===''){
+          board[i]='O';
+          let score = minimax(board,0,false);
+          board[i]='';
+          if(score>bestScore){bestScore=score;move=i;}
+        }
+      }
+      return move;
+    }
+
+    function minimax(b, depth, isMaximizing){
+      const result = checkWinnerForAI();
+      if(result!==null){
+        const scores={X:-10,O:10,draw:0};
+        return scores[result];
+      }
+      if(isMaximizing){
+        let best=-Infinity;
+        for(let i=0;i<9;i++){
+          if(b[i]===''){
+            b[i]='O';
+            let score=minimax(b,depth+1,false);
+            b[i]='';
+            best=Math.max(score,best);
+          }
+        }
+        return best;
+      }else{
+        let best=Infinity;
+        for(let i=0;i<9;i++){
+          if(b[i]===''){
+            b[i]='X';
+            let score=minimax(b,depth+1,true);
+            b[i]='';
+            best=Math.min(score,best);
+          }
+        }
+        return best;
+      }
+    }
+
+    function checkWinnerForAI(){
+      for(const [a,b,c] of WIN_COMBOS){
+        if(board[a] && board[a]===board[b] && board[a]===board[c]) return board[a];
+      }
+      if(board.every(c=>c!=='')) return 'draw';
+      return null;
+    }
+
+    function checkGame(){
+      for(const combo of WIN_COMBOS){
+        const [a,b,c] = combo;
+        if(board[a] && board[a]===board[b] && board[a]===board[c]){
+          running=false;
+          const winner=board[a];
+          highlightCombo(combo);
+          statusEl.textContent=`Gagnant : ${winner}`;
+          statusEl.classList.remove('draw');
+          statusEl.classList.add('winner');
+          scores[winner]++;
+          saveScores();
+          updateScoreUI();
+          return;
+        }
+      }
+      if(board.every(cell=>cell!=='')){
+        running=false;
+        statusEl.textContent='Match nul';
+        statusEl.classList.remove('winner');
+        statusEl.classList.add('draw');
+        scores.draw++;
+        saveScores();
+        updateScoreUI();
+      }
+    }
+
+    function highlightCombo(combo){
+      combo.forEach(i=>{
+        const cell = boardEl.querySelector(`[data-index='${i}']`);
+        cell.style.boxShadow = '0 0 20px rgba(16,185,129,0.8), 0 0 40px rgba(6,182,212,0.6)';
+        cell.style.transform = 'scale(1.05)';
+        cell.style.background = 'linear-gradient(145deg, #0f2f2a, #0a1f22)';
+      });
+    }
+
+    function updateStatus(){
+      if(!running) return;
+      statusEl.textContent = `À toi de jouer : ${turn}`;
+      statusEl.classList.remove('winner','draw');
+    }
+
+    restartBtn.addEventListener('click', ()=>{
+      board = Array(9).fill('');
+      turn = 'X';
+      running = true;
+      init();
+    });
+
+    clearScoreBtn.addEventListener('click', ()=>{
+      scores={X:0,O:0,draw:0};
+      saveScores();
+      updateScoreUI();
+    });
+
+    modePvPBtn.addEventListener('click', ()=> setMode('pvp'));
+    modeCpu1Btn.addEventListener('click', ()=> setMode('cpu1'));
+    modeCpu2Btn.addEventListener('click', ()=> setMode('cpu2'));
+    modeCpu3Btn.addEventListener('click', ()=> setMode('cpu3'));
+
+    function setMode(m){
+      mode=m;
+      [modePvPBtn,modeCpu1Btn,modeCpu2Btn,modeCpu3Btn].forEach(btn=>btn.classList.remove('primary'));
+      if(m==='pvp') modePvPBtn.classList.add('primary');
+      if(m==='cpu1') modeCpu1Btn.classList.add('primary');
+      if(m==='cpu2') modeCpu2Btn.classList.add('primary');
+      if(m==='cpu3') modeCpu3Btn.classList.add('primary');
+      board = Array(9).fill('');
+      turn = 'X';
+      running = true;
+      init();
+    }
+
+    function saveScores(){
+      try{localStorage.setItem('ttt_scores', JSON.stringify(scores));}catch(e){}
+    }
+    function loadScores(){
+      try{
+        const raw = localStorage.getItem('ttt_scores');
+        if(raw) scores = JSON.parse(raw);
+      }catch(e){}
+    }
+    function updateScoreUI(){
+      scoreXEl.textContent = scores.X;
+      scoreOEl.textContent = scores.O;
+      scoreDrawEl.textContent = scores.draw;
+    }
+
+    init();
+  </script>
+</body>
+</html>
